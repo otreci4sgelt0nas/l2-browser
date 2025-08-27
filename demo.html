@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lineage 2 Browser - Demo</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+            background: #000;
+            color: #fff;
+            overflow: hidden;
+        }
+        
+        #game-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        
+        .ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+        
+        .ui-element {
+            pointer-events: auto;
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid #666;
+            border-radius: 4px;
+            padding: 8px;
+            color: #fff;
+        }
+        
+        .health-bar {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            width: 200px;
+            height: 20px;
+            background: #333;
+            border: 1px solid #666;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        
+        .health-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #ff0000, #ff6600);
+            width: 75%;
+            transition: width 0.3s ease;
+        }
+        
+        .controls-info {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid #666;
+            border-radius: 4px;
+            padding: 8px;
+            font-size: 12px;
+        }
+        
+        .demo-info {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid #666;
+            border-radius: 8px;
+            padding: 16px;
+            max-width: 300px;
+        }
+        
+        .demo-info h3 {
+            margin-top: 0;
+            color: #4CAF50;
+        }
+        
+        .demo-info ul {
+            margin: 10px 0;
+            padding-left: 20px;
+        }
+        
+        .demo-info li {
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div class="ui-overlay">
+            <!-- Health Bar -->
+            <div class="health-bar">
+                <div class="health-fill"></div>
+            </div>
+            
+            <!-- Demo Info -->
+            <div class="demo-info">
+                <h3>Lineage 2 Browser Demo</h3>
+                <p>This is a simplified browser-based port of Lineage 2.</p>
+                <ul>
+                    <li>3D Graphics with Three.js</li>
+                    <li>Physics simulation</li>
+                    <li>Multiplayer ready</li>
+                    <li>Modern web technologies</li>
+                </ul>
+                <p><strong>Status:</strong> <span id="status">Initializing...</span></p>
+            </div>
+            
+            <!-- Controls Info -->
+            <div class="controls-info">
+                <p>WASD - Move | Mouse - Look | Space - Jump</p>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import * as THREE from "./node_modules/three/build/three.module.js";
+        
+        class SimpleGameDemo {
+            constructor() {
+                this.scene = null;
+                this.camera = null;
+                this.renderer = null;
+                this.player = null;
+                this.clock = new THREE.Clock();
+                this.keys = {};
+                this.mouse = { x: 0, y: 0, movementX: 0, movementY: 0 };
+                this.isPointerLocked = false;
+                
+                this.init();
+            }
+            
+            init() {
+                this.createScene();
+                this.createPlayer();
+                this.createWorld();
+                this.setupLighting();
+                this.setupControls();
+                this.animate();
+                
+                document.getElementById("status").textContent = "Running";
+            }
+            
+            createScene() {
+                // Scene
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0x87CEEB);
+                
+                // Camera
+                this.camera = new THREE.PerspectiveCamera(
+                    75,
+                    window.innerWidth / window.innerHeight,
+                    0.1,
+                    1000
+                );
+                this.camera.position.set(0, 5, 10);
+                
+                // Renderer
+                this.renderer = new THREE.WebGLRenderer({ antialias: true });
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.shadowMap.enabled = true;
+                this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                
+                document.getElementById("game-container").appendChild(this.renderer.domElement);
+            }
+            
+            createPlayer() {
+                // Simple player character
+                const geometry = new THREE.CapsuleGeometry(0.5, 1.5, 4, 8);
+                const material = new THREE.MeshLambertMaterial({ color: 0x4CAF50 });
+                this.player = new THREE.Mesh(geometry, material);
+                this.player.castShadow = true;
+                this.player.position.set(0, 1, 0);
+                this.scene.add(this.player);
+            }
+            
+            createWorld() {
+                // Ground
+                const groundGeometry = new THREE.PlaneGeometry(100, 100);
+                const groundMaterial = new THREE.MeshLambertMaterial({ color: 0x3a5f3a });
+                const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+                ground.rotation.x = -Math.PI / 2;
+                ground.receiveShadow = true;
+                this.scene.add(ground);
+                
+                // Add some trees
+                for (let i = 0; i < 10; i++) {
+                    this.createTree(
+                        (Math.random() - 0.5) * 80,
+                        (Math.random() - 0.5) * 80
+                    );
+                }
+                
+                // Add some rocks
+                for (let i = 0; i < 8; i++) {
+                    this.createRock(
+                        (Math.random() - 0.5) * 80,
+                        (Math.random() - 0.5) * 80
+                    );
+                }
+            }
+            
+            createTree(x, z) {
+                const treeGroup = new THREE.Group();
+                
+                // Trunk
+                const trunkGeometry = new THREE.CylinderGeometry(0.3, 0.5, 3);
+                const trunkMaterial = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
+                const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
+                trunk.position.y = 1.5;
+                trunk.castShadow = true;
+                treeGroup.add(trunk);
+                
+                // Leaves
+                const leavesGeometry = new THREE.SphereGeometry(2, 8, 6);
+                const leavesMaterial = new THREE.MeshLambertMaterial({ color: 0x228B22 });
+                const leaves = new THREE.Mesh(leavesGeometry, leavesMaterial);
+                leaves.position.y = 4;
+                leaves.castShadow = true;
+                treeGroup.add(leaves);
+                
+                treeGroup.position.set(x, 0, z);
+                this.scene.add(treeGroup);
+            }
+            
+            createRock(x, z) {
+                const geometry = new THREE.DodecahedronGeometry(0.5 + Math.random() * 0.5);
+                const material = new THREE.MeshLambertMaterial({ color: 0x696969 });
+                const rock = new THREE.Mesh(geometry, material);
+                rock.position.set(x, 0.5, z);
+                rock.castShadow = true;
+                this.scene.add(rock);
+            }
+            
+            setupLighting() {
+                // Ambient light
+                const ambientLight = new THREE.AmbientLight(0x404040, 0.6);
+                this.scene.add(ambientLight);
+                
+                // Directional light (sun)
+                const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+                directionalLight.position.set(50, 50, 50);
+                directionalLight.castShadow = true;
+                directionalLight.shadow.mapSize.width = 2048;
+                directionalLight.shadow.mapSize.height = 2048;
+                this.scene.add(directionalLight);
+            }
+            
+            setupControls() {
+                // Keyboard controls
+                document.addEventListener("keydown", (e) => {
+                    this.keys[e.code] = true;
+                });
+                
+                document.addEventListener("keyup", (e) => {
+                    this.keys[e.code] = false;
+                });
+                
+                // Mouse controls
+                document.addEventListener("mousemove", (e) => {
+                    if (this.isPointerLocked) {
+                        this.mouse.movementX = e.movementX;
+                        this.mouse.movementY = e.movementY;
+                    }
+                });
+                
+                // Pointer lock
+                document.getElementById("game-container").addEventListener("click", () => {
+                    if (!this.isPointerLocked) {
+                        document.getElementById("game-container").requestPointerLock();
+                    }
+                });
+                
+                document.addEventListener("pointerlockchange", () => {
+                    this.isPointerLocked = document.pointerLockElement !== null;
+                });
+                
+                // Window resize
+                window.addEventListener("resize", () => {
+                    this.camera.aspect = window.innerWidth / window.innerHeight;
+                    this.camera.updateProjectionMatrix();
+                    this.renderer.setSize(window.innerWidth, window.innerHeight);
+                });
+            }
+            
+            updatePlayer(deltaTime) {
+                const moveSpeed = 5;
+                const jumpForce = 10;
+                
+                // Movement
+                if (this.keys["KeyW"]) {
+                    this.player.position.z -= moveSpeed * deltaTime;
+                }
+                if (this.keys["KeyS"]) {
+                    this.player.position.z += moveSpeed * deltaTime;
+                }
+                if (this.keys["KeyA"]) {
+                    this.player.position.x -= moveSpeed * deltaTime;
+                }
+                if (this.keys["KeyD"]) {
+                    this.player.position.x += moveSpeed * deltaTime;
+                }
+                
+                // Jumping
+                if (this.keys["Space"] && this.player.position.y <= 1.1) {
+                    this.player.position.y += jumpForce * deltaTime;
+                }
+                
+                // Gravity
+                if (this.player.position.y > 1) {
+                    this.player.position.y -= 9.8 * deltaTime;
+                }
+                
+                // Ground collision
+                if (this.player.position.y < 1) {
+                    this.player.position.y = 1;
+                }
+                
+                // Mouse look
+                if (this.isPointerLocked) {
+                    this.player.rotation.y -= this.mouse.movementX * 0.002;
+                    this.camera.rotation.y -= this.mouse.movementX * 0.002;
+                    this.camera.rotation.x -= this.mouse.movementY * 0.002;
+                    
+                    // Clamp vertical rotation
+                    this.camera.rotation.x = Math.max(-Math.PI / 3, Math.min(Math.PI / 3, this.camera.rotation.x));
+                }
+                
+                // Update camera position
+                const cameraOffset = new THREE.Vector3(
+                    Math.sin(this.player.rotation.y) * 8,
+                    3,
+                    Math.cos(this.player.rotation.y) * 8
+                );
+                this.camera.position.copy(this.player.position).add(cameraOffset);
+                this.camera.lookAt(this.player.position);
+                
+                // Reset mouse movement
+                this.mouse.movementX = 0;
+                this.mouse.movementY = 0;
+            }
+            
+            animate() {
+                requestAnimationFrame(this.animate.bind(this));
+                
+                const deltaTime = this.clock.getDelta();
+                this.updatePlayer(deltaTime);
+                
+                this.renderer.render(this.scene, this.camera);
+            }
+        }
+        
+        // Start the demo
+        new SimpleGameDemo();
+    </script>
+</body>
+</html>
